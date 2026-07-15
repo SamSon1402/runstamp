@@ -174,5 +174,4 @@ Honest list, roughly in priority order:
 
 ---
 
-Built as a work sample for the Klima Backend Software Engineer role.
-Sameer Mohammad · samson1402.github.io
+
