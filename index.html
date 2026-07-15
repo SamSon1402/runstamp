@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>runstamp — provenance for published numbers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f7f6; --panel:#fff; --panel-2:#fbfbfa;
+  --border:#e6e6e3; --border-2:#d8d8d4;
+  --text:#141414; --text-2:#4a4a48; --muted:#8a8a86;
+  --link:#3b5bdb; --primary:#3b4a8f; --primary-h:#32407c;
+  --ok-bg:#e3f3e7; --ok-tx:#1c6b3c; --ok-ln:#b3ddc0;
+  --no-bg:#fdeaea; --no-tx:#a32020; --no-ln:#f0c2c2;
+  --wr-bg:#fdf4e3; --wr-tx:#8a5a12; --wr-ln:#ecd7a8;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:var(--sans);font-size:13px;cursor:pointer}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#d0d0cc;border-radius:6px;border:3px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* top bar */
+.topbar{height:52px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:16px;position:sticky;top:0;z-index:20}
+.tb-left{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:24px;height:24px;border-radius:50%;flex:none;background:conic-gradient(from 0deg,#e8622c,#f0a63c,#3b4a8f,#e8622c)}
+.crumb{display:flex;align-items:center;gap:7px;font-size:14px}
+.crumb .org{width:22px;height:22px;border-radius:50%;background:#3b4a8f;color:#fff;font-size:9px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.crumb .sep{color:var(--muted)}
+.crumb .repo{font-weight:600}
+.envpill{display:flex;align-items:center;gap:8px;background:var(--ok-bg);border:1px solid var(--ok-ln);color:var(--ok-tx);padding:6px 12px;border-radius:8px;font-size:13px}
+.envpill .mono{font-family:var(--mono);font-size:12px}
+.tb-right{display:flex;align-items:center;gap:16px;color:var(--text-2);font-size:13px}
+.tb-right span{display:flex;align-items:center;gap:5px}
+.avatar{width:26px;height:26px;border-radius:50%;background:#c9cdd8;flex:none}
+
+/* shell */
+.shell{display:flex;min-height:calc(100vh - 52px)}
+.sidebar{width:172px;flex:none;background:var(--panel);border-right:1px solid var(--border);padding:12px 8px;display:flex;flex-direction:column;gap:1px}
+.nav{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:6px;color:var(--text-2);cursor:pointer;font-size:13.5px;border:0;background:none;width:100%;text-align:left}
+.nav:hover{background:#f2f2f0}
+.nav.on{background:#ececea;color:var(--text);font-weight:500}
+.nav .ic{width:15px;text-align:center;color:var(--muted);font-size:12px}
+.nav.on .ic{color:var(--text-2)}
+.nav-div{height:1px;background:var(--border);margin:8px 6px}
+
+.main{flex:1;min-width:0;padding:22px 26px 60px}
+h1{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px;margin-top:3px}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+
+/* card */
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:16px}
+.card-h{padding:13px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-t{font-size:14px;font-weight:600}
+.card-d{font-size:12.5px;color:var(--muted);margin-top:2px}
+.card-b{padding:16px}
+.card-b.flush{padding:0}
+
+/* buttons */
+.btn{background:var(--panel);border:1px solid var(--border-2);color:var(--text);padding:6px 12px;border-radius:6px;font-weight:500;display:inline-flex;align-items:center;gap:6px;transition:background .12s}
+.btn:hover{background:#f2f2f0}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.pri:hover{background:var(--primary-h)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12px}
+
+/* table */
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:9px 16px;border-bottom:1px solid var(--border);background:var(--panel-2)}
+td{padding:11px 16px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover{background:#fafaf9}
+tbody tr.sel{background:#f2f4fb}
+.mono{font-family:var(--mono);font-size:12.5px}
+.dim{color:var(--muted)}
+
+/* badge */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:5px;font-size:11.5px;font-weight:500;border:1px solid transparent;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok-tx);border-color:var(--ok-ln)}
+.badge.no{background:var(--no-bg);color:var(--no-tx);border-color:var(--no-ln)}
+.badge.wr{background:var(--wr-bg);color:var(--wr-tx);border-color:var(--wr-ln)}
+.badge.nu{background:#f0f0ee;color:var(--text-2);border-color:var(--border)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+
+/* kv */
+.kv{display:grid;grid-template-columns:150px 1fr;gap:0}
+.kv>div{padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+.kv>div:nth-last-child(-n+2){border-bottom:0}
+.kv .k{color:var(--muted)}
+
+/* json */
+.json{background:#fbfbfa;border:1px solid var(--border);border-radius:6px;padding:13px 14px;font-family:var(--mono);font-size:12px;line-height:1.7;overflow-x:auto;color:var(--text-2);white-space:pre}
+.json .key{color:#3b4a8f}
+.json .str{color:#1c6b3c}
+.json .num{color:#a35520}
+.json .bool{color:#a32020}
+
+/* banner */
+.banner{border-radius:6px;padding:12px 14px;display:flex;gap:11px;align-items:flex-start;font-size:13px;border:1px solid}
+.banner.ok{background:var(--ok-bg);border-color:var(--ok-ln);color:var(--ok-tx)}
+.banner.no{background:var(--no-bg);border-color:var(--no-ln);color:var(--no-tx)}
+.banner.wr{background:var(--wr-bg);border-color:var(--wr-ln);color:var(--wr-tx)}
+.banner b{font-weight:600;display:block;margin-bottom:2px}
+.banner .body{color:var(--text-2);font-weight:400}
+
+.empty{padding:44px 16px;text-align:center;color:var(--muted);font-size:13px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+.spin{width:12px;height:12px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;display:inline-block;animation:sp .6s linear infinite}
+.spin.dark{border-color:#d0d0cc;border-top-color:var(--text-2)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.back{color:var(--link);font-size:13px;background:none;border:0;padding:0;margin-bottom:12px;display:inline-flex;gap:5px;align-items:center}
+.back:hover{text-decoration:underline}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:980px){.cols{grid-template-columns:1fr}.sidebar{width:56px}.nav span.lb{display:none}}
+.foot{border-top:1px solid var(--border);margin-top:26px;padding-top:14px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.foot b{color:var(--text-2);font-weight:500}
+code.inl{font-family:var(--mono);font-size:12px;background:#f0f0ee;border:1px solid var(--border);border-radius:4px;padding:1px 5px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tb-left">
+    <div class="logo"></div>
+    <div class="crumb">
+      <div class="org">KL</div>
+      <span class="sep">/</span>
+      <span class="repo">klima-modelling</span>
+    </div>
+    <div class="envpill">
+      <span>runstamp 0.3.1</span>
+      <span class="mono">.runstamp/</span>
+    </div>
+  </div>
+  <div class="tb-right">
+    <span>Docs</span>
+    <span>Help</span>
+    <div class="avatar"></div>
+  </div>
+</div>
+
+<div class="shell">
+  <nav class="sidebar">
+    <button class="nav on" data-view="runs"><span class="ic">▤</span><span class="lb">Runs</span></button>
+    <button class="nav" data-view="artifacts"><span class="ic">◫</span><span class="lb">Artifacts</span></button>
+    <button class="nav" data-view="audit"><span class="ic">✓</span><span class="lb">Audit</span></button>
+    <div class="nav-div"></div>
+    <button class="nav" data-view="usage"><span class="ic">?</span><span class="lb">How it works</span></button>
+  </nav>
+
+  <main class="main" id="main"></main>
+</div>
+
+<script>
+/* ---------------- data ---------------- */
+const RUNS=[
+  {
+    id:'rs-8f2a1c', fn:'klima.contrail.energy_forcing',
+    out:'results/amelia_q1_ef.nc', when:'2026-07-14 06:12 UTC', by:'gregoire',
+    sha:'a1f9c2e4b8d7', branch:'main', dirty:false,
+    py:'3.12.4', lock:'e7d1a9f43c02', wall:412.8, rss:3820,
+    inputs:[
+      {p:'data/era5/2026-01_250hPa.nc', h:'9c1f4ab2', b:412334912, changed:false},
+      {p:'data/flights/amelia_q1.parquet', h:'44be7d10', b:18244096, changed:false},
+    ],
+    params:{scheme:'schmidt-appleman', level_hpa:250, rtol:0.001},
+    outHash:'b7e0c391', outBytes:88129536,
+    verdict:'ok'
+  },
+  {
+    id:'rs-3d9b74', fn:'klima.issr.coverage',
+    out:'results/issr_coverage_2025.nc', when:'2026-07-13 21:40 UTC', by:'mathieu',
+    sha:'a1f9c2e4b8d7', branch:'main', dirty:false,
+    py:'3.12.4', lock:'e7d1a9f43c02', wall:96.2, rss:1410,
+    inputs:[{p:'data/era5/2025_annual_250hPa.nc', h:'0ad39f57', b:2913140736, changed:false}],
+    params:{rhi_threshold:1.0, level_hpa:250},
+    outHash:'2f6a8d44', outBytes:41287680,
+    verdict:'ok'
+  },
+  {
+    id:'rs-b41e02', fn:'klima.rf.net_radiative_forcing',
+    out:'results/net_rf_europe.nc', when:'2026-07-13 15:07 UTC', by:'mathieu',
+    sha:'c33a90f1e5b6', branch:'feat/rf-integrator', dirty:true,
+    py:'3.12.4', lock:'e7d1a9f43c02', wall:188.5, rss:2240,
+    inputs:[{p:'data/era5/2026-01_250hPa.nc', h:'9c1f4ab2', b:412334912, changed:false}],
+    params:{horizon_years:20, metric:'ATR'},
+    outHash:'55c1e07a', outBytes:12873216,
+    verdict:'dirty'
+  },
+  {
+    id:'rs-c77d19', fn:'klima.report.summarise_avoidance',
+    out:'results/amelia_2025_summary.json', when:'2026-06-30 09:55 UTC', by:'gregoire',
+    sha:'7b0e4d19a3c8', branch:'main', dirty:false,
+    py:'3.12.1', lock:'118cf6b70d94', wall:14.3, rss:640,
+    inputs:[
+      {p:'data/flights/amelia_2025.parquet', h:'e91b0c22', b:96468992, changed:true, now:'d40a77f8'},
+      {p:'results/net_rf_europe.nc', h:'55c1e07a', b:12873216, changed:false},
+    ],
+    params:{aircraft:['A319','A320','ERJ-145'], year:2025},
+    outHash:'1d9f34b0', outBytes:4096,
+    verdict:'stale'
+  },
+];
+const VERDICT={
+  ok:{cls:'ok',label:'Reproducible'},
+  dirty:{cls:'wr',label:'Dirty worktree'},
+  stale:{cls:'no',label:'Inputs changed'},
+  unknown:{cls:'nu',label:'Not verified'},
+};
+let view='runs', openId=null, verified={}; // id -> 'ok'|'fail'|'warn'
+
+/* ---------------- helpers ---------------- */
+const fmtB=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':b>=1e3?(b/1e3).toFixed(1)+' kB':b+' B';
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function sidecar(r){
+  const o={
+    runstamp:'0.3.1', run_id:r.id, created_utc:r.when.replace(' ','T').replace(' UTC','')+':00Z',
+    function:r.fn,
+    code:{git_sha:r.sha, git_branch:r.branch, dirty:r.dirty},
+    inputs:r.inputs.map(i=>({path:i.p, sha256:i.h+'…', bytes:i.b})),
+    params:r.params,
+    environment:{python:r.py, lock_sha256:r.lock+'…'},
+    output:{path:r.out, sha256:r.outHash+'…', bytes:r.outBytes},
+    timing:{wall_s:r.wall, peak_rss_mb:r.rss}
+  };
+  return colorJson(JSON.stringify(o,null,2));
+}
+function colorJson(s){
+  return esc(s)
+    .replace(/"([^"]+)":/g,'"<span class="key">$1</span>":')
+    .replace(/: "([^"]*)"/g,': "<span class="str">$1</span>"')
+    .replace(/: (true|false)/g,': <span class="bool">$1</span>')
+    .replace(/: (-?\d+\.?\d*)/g,': <span class="num">$1</span>');
+}
+
+/* ---------------- views ---------------- */
+function renderRuns(){
+  return `
+  <div class="head">
+    <div><h1>Runs</h1><div class="sub">Every analysis wrapped with <code class="inl">@runstamp.record</code> writes a provenance sidecar next to its output.</div></div>
+    <button class="btn" onclick="alert('In the real CLI: runstamp verify --all')">Verify all</button>
+  </div>
+  <div class="card">
+    <div class="card-b flush">
+      <table>
+        <thead><tr><th>Run</th><th>Function</th><th>Output</th><th>Created</th><th>Status</th></tr></thead>
+        <tbody>${RUNS.map(r=>{
+          const v=verified[r.id] ? (verified[r.id]==='ok'?VERDICT.ok:verified[r.id]==='warn'?VERDICT.dirty:VERDICT.stale) : VERDICT.unknown;
+          return `<tr class="click" onclick="open_('${r.id}')">
+            <td class="mono">${r.id}</td>
+            <td class="mono dim">${r.fn}</td>
+            <td class="mono">${r.out.split('/').pop()}</td>
+            <td class="dim">${r.when}</td>
+            <td><span class="badge ${v.cls}"><span class="dot"></span>${v.label}</span></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>
+  </div>
+  <div class="hint">Status is <b>Not verified</b> until you re-run the check — a stamp records what happened, verification proves it still holds.</div>`;
+}
+
+function renderDetail(id){
+  const r=RUNS.find(x=>x.id===id);
+  const st=verified[id];
+  let banner='';
+  if(st==='ok') banner=`<div class="banner ok"><span>✓</span><div><b>Reproduced exactly</b><div class="body">Re-ran <span class="mono">${r.fn}</span> at ${r.sha.slice(0,7)} with the recorded inputs and parameters. Output hash matches <span class="mono">${r.outHash}…</span>. This number is defensible.</div></div></div>`;
+  if(st==='warn') banner=`<div class="banner wr"><span>!</span><div><b>Reproduced, but the worktree was dirty when stamped</b><div class="body">Output matches, yet the recorded commit <span class="mono">${r.sha.slice(0,7)}</span> had uncommitted changes. The exact code that produced this cannot be recovered from git alone. Don't publish from a dirty tree.</div></div></div>`;
+  if(st==='fail'){
+    const ch=r.inputs.find(i=>i.changed);
+    banner=`<div class="banner no"><span>✕</span><div><b>Cannot reproduce — an input changed since the stamp</b><div class="body"><span class="mono">${ch.p}</span> hashed <span class="mono">${ch.h}</span> at run time, but hashes <span class="mono">${ch.now}</span> on disk now. Any figure derived from this run is unverified until it is re-computed.</div></div></div>`;
+  }
+  return `
+  <button class="back" onclick="open_(null)">← Runs</button>
+  <div class="head">
+    <div><h1 class="mono" style="font-size:18px">${r.id}</h1><div class="sub">${r.fn} · stamped by ${r.by}</div></div>
+    <button class="btn pri" id="vbtn" onclick="verify('${r.id}')">Verify reproduction</button>
+  </div>
+  ${banner?`<div style="margin-bottom:16px">${banner}</div>`:''}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-h"><div><div class="card-t">Code</div><div class="card-d">What produced the number</div></div></div>
+        <div class="card-b"><div class="kv">
+          <div class="k">Commit</div><div class="mono">${r.sha} <span class="dim">(${r.branch})</span></div>
+          <div class="k">Worktree</div><div>${r.dirty?'<span class="badge wr">dirty — uncommitted changes</span>':'<span class="badge ok">clean</span>'}</div>
+          <div class="k">Python</div><div class="mono">${r.py}</div>
+          <div class="k">Env lock</div><div class="mono">${r.lock}…</div>
+        </div></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="card-t">Inputs</div><div class="card-d">Hashed at run time, re-checked on verify</div></div></div>
+        <div class="card-b flush"><table>
+          <thead><tr><th>Path</th><th>SHA-256</th><th>Size</th><th>On disk</th></tr></thead>
+          <tbody>${r.inputs.map(i=>`<tr>
+            <td class="mono">${i.p}</td><td class="mono dim">${i.h}…</td><td class="dim">${fmtB(i.b)}</td>
+            <td>${st?(i.changed?`<span class="badge no">${i.now}…</span>`:'<span class="badge ok">match</span>'):'<span class="dim">—</span>'}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="card-t">Output</div></div></div>
+        <div class="card-b"><div class="kv">
+          <div class="k">Path</div><div class="mono">${r.out}</div>
+          <div class="k">SHA-256</div><div class="mono">${r.outHash}…</div>
+          <div class="k">Size</div><div class="dim">${fmtB(r.outBytes)}</div>
+          <div class="k">Wall / peak RSS</div><div class="dim">${r.wall}s · ${r.rss} MB</div>
+        </div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h"><div><div class="card-t">Sidecar</div><div class="card-d mono">${r.out}.runstamp.json</div></div>
+          <button class="btn sm" onclick="copyJson()">Copy</button></div>
+        <div class="card-b"><div class="json" id="jsonBox">${sidecar(r)}</div></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><div class="card-t">Reproduce</div><div class="card-d">Hand this to a partner or an auditor</div></div></div>
+        <div class="card-b">
+          <div class="json" style="white-space:pre-wrap">git checkout ${r.sha.slice(0,7)}
+uv sync --locked
+runstamp verify ${r.out}</div>
+          <div class="hint">Verification re-runs the function and compares the output hash. It is the same command whether it's you next week or Thales in two years.</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderArtifacts(){
+  return `<div class="head"><div><h1>Artifacts</h1><div class="sub">Published outputs and the run each one came from.</div></div></div>
+  <div class="card"><div class="card-b flush"><table>
+    <thead><tr><th>Artifact</th><th>Size</th><th>Produced by</th><th>Provenance</th></tr></thead>
+    <tbody>${RUNS.map(r=>`<tr class="click" onclick="open_('${r.id}')">
+      <td class="mono">${r.out}</td><td class="dim">${fmtB(r.outBytes)}</td><td class="mono dim">${r.id}</td>
+      <td><span class="badge ${r.dirty?'wr':'ok'}">${r.dirty?'incomplete':'complete'}</span></td></tr>`).join('')}</tbody>
+  </table></div></div>
+  <div class="hint">An artifact without a stamp is a number nobody can defend. <code class="inl">runstamp scan results/</code> flags them in CI.</div>`;
+}
+
+function renderAudit(){
+  const rows=RUNS.map(r=>{const s=verified[r.id];return {r,s}});
+  const done=rows.filter(x=>x.s).length;
+  return `<div class="head"><div><h1>Audit</h1><div class="sub">Re-check every stamped run against what's on disk today.</div></div>
+    <button class="btn pri" id="auditBtn" onclick="auditAll()">Run audit</button></div>
+  <div class="card"><div class="card-b flush"><table>
+    <thead><tr><th>Run</th><th>Output</th><th>Code</th><th>Inputs</th><th>Result</th></tr></thead>
+    <tbody id="auditBody">${rows.map(({r,s})=>`<tr id="ar-${r.id}">
+      <td class="mono">${r.id}</td><td class="mono dim">${r.out.split('/').pop()}</td>
+      <td>${r.dirty?'<span class="badge wr">dirty</span>':'<span class="badge ok">clean</span>'}</td>
+      <td>${s?(r.inputs.some(i=>i.changed)?'<span class="badge no">changed</span>':'<span class="badge ok">match</span>'):'<span class="dim">—</span>'}</td>
+      <td>${s?(s==='ok'?'<span class="badge ok">reproducible</span>':s==='warn'?'<span class="badge wr">unverifiable code</span>':'<span class="badge no">not reproducible</span>'):'<span class="badge nu">pending</span>'}</td>
+    </tr>`).join('')}</tbody>
+  </table></div></div>
+  <div class="hint">${done} of ${RUNS.length} checked. In CI this runs nightly and opens an issue when a published artifact stops reproducing.</div>`;
+}
+
+function renderUsage(){
+  return `<div class="head"><div><h1>How it works</h1><div class="sub">One decorator, one command, one JSON file per output.</div></div></div>
+  <div class="cols">
+    <div class="card"><div class="card-h"><div class="card-t">Stamping a run</div></div><div class="card-b">
+      <div class="json" style="white-space:pre-wrap">import runstamp
+
+@runstamp.record(
+    inputs=["data/era5/*.nc", "data/flights/*.parquet"],
+    output="results/amelia_q1_ef.nc",
+)
+def energy_forcing(level_hpa=250, scheme="schmidt-appleman"):
+    ds = xr.open_mfdataset("data/era5/*.nc")
+    ...
+    return ef.to_netcdf("results/amelia_q1_ef.nc")</div>
+      <div class="hint">The decorator hashes the inputs before the call and the output after it, records the git SHA, the resolved env lock and the arguments, then writes <span class="mono">&lt;output&gt;.runstamp.json</span>. It does not change how the function is written or run.</div>
+    </div></div>
+    <div class="card"><div class="card-h"><div class="card-t">Why it exists</div></div><div class="card-b">
+      <p style="color:var(--text-2);margin-bottom:12px"><b style="color:var(--text)">What it does.</b> Add one line above an analysis. It quietly records what code ran, which data files went in, what settings were used and what came out — into a small file saved next to the result. Later, one command re-runs it and checks the answer still comes out the same.</p>
+      <p style="color:var(--text-2);margin-bottom:12px"><b style="color:var(--text)">The problem it solves.</b> Klima sells a number an airline is willing to trust. When someone asks in six months how you got to 2,000 tonnes, the answer can't be hunting for the right notebook and hoping the data file hasn't changed since. Today that trail lives in people's heads.</p>
+      <p style="color:var(--text-2);margin-bottom:12px">This turns it into a command anyone can run — you next week, a new hire next year, or a partner checking your work.</p>
+      <div class="kv">
+        <div class="k">Lines of code</div><div>~250</div>
+        <div class="k">Dependencies</div><div class="mono">gitpython, xxhash</div>
+        <div class="k">Adoption cost</div><div>one decorator per published analysis</div>
+      </div>
+    </div></div>
+  </div>`;
+}
+
+/* ---------------- actions ---------------- */
+async function verify(id){
+  const r=RUNS.find(x=>x.id===id);
+  const b=document.getElementById('vbtn');
+  b.disabled=true; b.innerHTML='<span class="spin"></span> Verifying…';
+  await sleep(1100);
+  verified[id]= r.verdict==='ok'?'ok': r.verdict==='dirty'?'warn':'fail';
+  render();
+}
+async function auditAll(){
+  const b=document.getElementById('auditBtn');
+  b.disabled=true; b.innerHTML='<span class="spin"></span> Auditing…';
+  for(const r of RUNS){
+    await sleep(520);
+    verified[r.id]= r.verdict==='ok'?'ok': r.verdict==='dirty'?'warn':'fail';
+    const v=verified[r.id];
+    const row=document.getElementById('ar-'+r.id);
+    if(row){
+      row.children[3].innerHTML=r.inputs.some(i=>i.changed)?'<span class="badge no">changed</span>':'<span class="badge ok">match</span>';
+      row.children[4].innerHTML=v==='ok'?'<span class="badge ok">reproducible</span>':v==='warn'?'<span class="badge wr">unverifiable code</span>':'<span class="badge no">not reproducible</span>';
+    }
+  }
+  render();
+}
+function copyJson(){
+  const t=document.getElementById('jsonBox').innerText;
+  navigator.clipboard?.writeText(t);
+}
+function open_(id){ openId=id; view='runs'; setNav('runs'); render(); }
+function setNav(v){ document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.view===v)); }
+
+function render(){
+  const m=document.getElementById('main');
+  let html='';
+  if(view==='runs') html= openId?renderDetail(openId):renderRuns();
+  if(view==='artifacts') html=renderArtifacts();
+  if(view==='audit') html=renderAudit();
+  if(view==='usage') html=renderUsage();
+  m.innerHTML=html+`<div class="foot">
+    <div>Working prototype · built for <b>Klima</b> — provenance for every published number</div>
+    <div><b>Sameer Mohammad</b> · samson1402.github.io</div></div>`;
+}
+document.querySelectorAll('.nav').forEach(n=>n.addEventListener('click',()=>{
+  view=n.dataset.view; openId=null; setNav(view); render();
+}));
+render();
+</script>
+</body>
+</html>

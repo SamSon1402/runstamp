@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "runstamp"
+version = "0.3.1"
+description = "Provenance sidecars for scientific analyses: record how a number was made, prove it still holds."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Sameer Mohammad" }]
+keywords = ["provenance", "reproducibility", "xarray", "netcdf", "climate"]
+
+# Deliberately small. Anything that makes this hard to install makes it
+# hard to adopt, and a provenance tool nobody adopts records nothing.
+dependencies = [
+  "numpy>=1.26",
+  "xarray>=2024.3.0",
+  "xxhash>=3.4",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "dask[array]>=2024.3.0",
+  "netCDF4>=1.6",
+  "ruff>=0.4",
+  "mypy>=1.9",
+]
+
+[project.scripts]
+runstamp = "runstamp.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/runstamp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+# xarray's type stubs are incomplete; don't let that block strict mode
+# on our own code.
+[[tool.mypy.overrides]]
+module = ["xarray.*", "xxhash.*", "dask.*"]
+ignore_missing_imports = true

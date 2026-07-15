@@ -1,0 +1,59 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 is the floor we claim in pyproject; 3.12 is what people run.
+        # Testing only the version on the dev's laptop is how a floor rots.
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+
+      - name: Set up Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install
+        run: uv sync --all-extras
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Types
+        run: uv run mypy src
+
+      - name: Tests
+        run: uv run pytest -q
+
+  # The dogfooding step, and the one that matters for a science repo: run
+  # the analysis, then assert its output still reproduces from its own
+  # stamp. If someone changes a model and the numbers move, this fails on
+  # the pull request rather than in a partner's inbox six months later.
+  provenance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv sync --all-extras
+
+      - name: Run the example analysis
+        run: uv run python examples/energy_forcing.py
+
+      - name: Every artifact must reproduce from its stamp
+        run: uv run runstamp verify examples/results/ef_250.nc
+
+      - name: No unstamped artifacts
+        run: uv run runstamp scan examples/results
